@@ -1,0 +1,88 @@
+// domain/entities/Pipeline.ts
+export interface IPipeline {
+  id: string;
+  name: string;
+  stages: IStage[];
+}
+
+export interface IStage {
+  name: string;
+  jobs: IJob[];
+}
+
+export interface IJob {
+  name: string;
+  script: string[];
+  status: 'pending' | 'running' | 'success' | 'failed';
+}
+
+// domain/interfaces/IPipelineRepository.ts
+export interface IPipelineRepository {
+  create(pipeline: IPipeline): Promise<IPipeline>;
+  getById(id: string): Promise<IPipeline | null>;
+  update(id: string, pipeline: Partial<IPipeline>): Promise<IPipeline>;
+  delete(id: string): Promise<void>;
+}
+
+// application/services/PipelineService.ts
+export class PipelineService {
+  constructor(private pipelineRepository: IPipelineRepository) {}
+
+  async createPipeline(name: string, stages: IStage[]): Promise<IPipeline> {
+    const pipeline: IPipeline = {
+      id: generateId(),
+      name,
+      stages
+    };
+    return this.pipelineRepository.create(pipeline);
+  }
+
+  async executePipeline(id: string): Promise<void> {
+    const pipeline = await this.pipelineRepository.getById(id);
+    if (!pipeline) throw new Error('Pipeline not found');
+    
+    for (const stage of pipeline.stages) {
+      await this.executeStage(stage);
+    }
+  }
+
+  private async executeStage(stage: IStage): Promise<void> {
+    for (const job of stage.jobs) {
+      await this.executeJob(job);
+    }
+  }
+
+  private async executeJob(job: IJob): Promise<void> {
+    // Job execution logic
+  }
+}
+
+// infrastructure/repositories/PipelineRepository.ts
+export class PipelineRepository implements IPipelineRepository {
+  async create(pipeline: IPipeline): Promise<IPipeline> {
+    // Database implementation
+    return pipeline;
+  }
+
+  async getById(id: string): Promise<IPipeline | null> {
+    // Database query
+    return null;
+  }
+
+  // ... other methods
+}
+
+// presentation/controllers/PipelineController.ts
+export class PipelineController {
+  constructor(private pipelineService: PipelineService) {}
+
+  async createPipeline(req: Request, res: Response): Promise<void> {
+    try {
+      const { name, stages } = req.body;
+      const pipeline = await this.pipelineService.createPipeline(name, stages);
+      res.status(201).json(pipeline);
+    } catch (error) {
+      res.status(500).json({ error: error.message });
+    }
+  }
+}
